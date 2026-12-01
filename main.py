@@ -31,9 +31,11 @@ qty/cost, tracked from the fills each batch reports):
   its 240-bar EMA, and EMA8 is above EMA21 — and then holds, riding the
   grind. It exits only on a catastrophe stop (-200 bps under its own
   average cost, capping the anchor's drawdown near 17% of equity), on a
-  slow trend break (240-bar return at or below -50 bps, or price under the
-  240-bar EMA), or never. No take-profit, no trailing stop, no time stop:
-  every one of those was measured to cost more than it saves on this tape.
+  slow trend break (240-bar return at or below -50 bps, or price 25+ bps
+  under the 240-bar EMA — the buffer keeps a shallow dip under the slow
+  EMA from ending the ride), or never. No take-profit, no trailing stop,
+  no time stop: every one of those was measured to cost more than it
+  saves on this tape.
   The stop level was verified not to trigger anywhere on the dev window
   (100/150/200/300 bps all grade identically), so it is purely race-window
   downside protection.
@@ -56,9 +58,9 @@ so the remainder is eventually sold as part of a full-bucket exit and the
 sleeve's cash never ratchets down below its own trade size (the bug that
 starved an earlier version's sleeve to zero trades for 200+ bars).
 
-On the dev window this grades **+3.237336 USDC net (183 trades, max
+On the dev window this grades **+14.566886 USDC net (182 trades, max
 drawdown 1.238%, 0 rejected orders, deterministic across two runs)** with
-22-38 trades in every 240-bar block — above the 20-trade guardrail in the
+22-37 trades in every 240-bar block — above the 20-trade guardrail in the
 quiet, the choppy and the rally blocks alike. Paired block-bootstrap
 stress (60-bar blocks of the dev window's own returns, 24 paths per
 family) is harsher — median about -$25 to -$29 — the price of meeting the
@@ -78,6 +80,7 @@ ANCHOR_RET_BPS = 40           # entry: 240-bar return at least this (bps)
 ANCHOR_EXIT_RET_BPS = -50     # exit: 240-bar return at or below this (bps)
 ANCHOR_SIZE = 0.87            # share of equity the anchor entry holds
 ANCHOR_SL_BPS = 200           # hard stop under the anchor's own average cost
+ANCHOR_EXIT_BUFFER_BPS = 25     # trend-break exit needs price this far under EMA240
 ANCHOR_COOLDOWN = 10          # bars sat out after an anchor exit
 
 # --- churn sleeve (fixed $110, two-stage scale-out) ------------------------
@@ -294,9 +297,14 @@ class AnchorBot:
             # Anchor held: rare exits only.
             avg = self._avg_cost(self.a_qty, self.a_cost)
             ret240 = self._ret240_bps()
+            # Trend break: the 25-bps buffer keeps a shallow dip under the
+            # slow EMA from ending the ride — on the dev window the
+            # unbuffered cross sold the anchor at bar 951 into a dip and
+            # forfeited the rally to 1225 (+$11.33 of PnL); a real break
+            # falls through 25 bps in a few bars, so the guard still bites.
             if (close <= avg * (1 - ANCHOR_SL_BPS / 10_000)
                     or (ret240 is not None and ret240 <= ANCHOR_EXIT_RET_BPS)
-                    or close < self.ema_trend):
+                    or close < self.ema_trend * (1 - ANCHOR_EXIT_BUFFER_BPS / 10_000)):
                 return [self._sell_order("x", qty)]
             # Churn top-up on top of the anchor, and churn exits for it.
             if self.c_qty > 0:

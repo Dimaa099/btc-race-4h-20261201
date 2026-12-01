@@ -63,13 +63,24 @@ Submission rule Force_Last, max_total 20, max_per_day 20.
    Best: **+3.24, 183 trades, blocks [22, 34, 24, 37, 37, 29]**.
    Anchor SL sweep (100/150/200/300) is identical on dev — the stop
    never triggers there; kept at 200 as race-window downside protection.
+9. **Revision — 25-bps buffer on the anchor's EMA trend-break exit
+   (thinking_revised):** the grade showed the anchor's first exit at
+   bar 951 sold into a dip (59,158 vs 59,177 entry) and forfeited the
+   rally to 1225. Sweeping the exit buffer exactly: 0 bps +3.24,
+   **25/50/100 bps all +14.57** — the value doesn't matter, only that a
+   shallow cross under EMA240 no longer ends the ride; a real break
+   falls through 25 bps in a few bars. The anchor now buys once at bar
+   730 and holds to the end of the window. **Final: +14.57, 182 trades,
+   blocks [22, 34, 24, 37, 37, 28], 0 rejected, DD 1.24%, and even at
+   2x fees +6.96.** The buffer also improves the bootstrap stress
+   medians (DOWN -20.00, UP -21.22 vs -25.39/-28.56 before).
 
 ## Robustness (not a score)
 
 - Paired block-bootstrap stress (60-bar blocks of the dev window's own
   close returns, 24 paths per family, real depths): shipped bot DOWN
-  median -25.39 (range -49.35..+58.43), UP (mirrored) median -28.56
-  (range -52.25..+13.67). Resampled paths destroy the slow drift the
+  median -20.00 (range -53.70..+67.51), UP (mirrored) median -21.22
+  (range -55.74..+7.61). Resampled paths destroy the slow drift the
   anchor rides, so a choppy/falling race window is expected to lose
   roughly that much; the anchor stop caps the anchor's own drawdown
   near 17% of equity and the dev max drawdown is 1.24%.
